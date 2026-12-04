@@ -1,0 +1,17 @@
+# 打包中间目录与备份 (本地运行产生的, 不入库)
+tools/.work-*/
+tools/.work/
+*.bak
+*.before-*
+tools/.watcher.lock
+tools/app-dir.txt
+*.log
+
+# 运行时产物
+skins/active-skin.json
+skins/*.css
+
+# 系统
+Thumbs.db
+.DS_Store
+node_modules/

@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>端砚外观中心</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: #f7f2e4; color: #3a3327; font-size: 13px;
+    display: flex; flex-direction: column;
+  }
+  .titlebar {
+    -webkit-app-region: drag;
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 16px 10px; flex: none;
+  }
+  .logo { width: 30px; height: 30px; border-radius: 8px; background: radial-gradient(circle at 32% 28%, #fffef6, #faf3dd 55%, #e8d9ae); box-shadow: inset 0 1px 2px rgba(255,255,255,.8), 0 1px 3px rgba(0,0,0,.2); display: flex; align-items: center; justify-content: center; font-size: 15px; color: #8a744a; }
+  .title b { font-size: 16px; display: block; }
+  .title span { font-size: 10px; color: #7a7259; letter-spacing: 2px; }
+  .titlebar .spacer { flex: 1; }
+  .close {
+    -webkit-app-region: no-drag; width: 34px; height: 34px; border-radius: 50%;
+    background: #efe8d2; color: #3a3327; border: 2px solid #8a744a; font-size: 15px; cursor: pointer;
+  }
+  .content { flex: 1; overflow-y: auto; padding: 0 18px 14px; }
+  .content::-webkit-scrollbar { width: 6px; }
+  .content::-webkit-scrollbar-thumb { background: #ddd5bd; border-radius: 3px; }
+  h2 { font-size: 14px; margin: 16px 0 8px; }
+  h2 .count { font-size: 11px; color: #7a7259; font-weight: normal; margin-left: 6px; }
+  h2 .action { float: right; font-size: 12px; color: #b9a7dc; cursor: pointer; font-weight: normal; }
+  h2 .action:hover { text-decoration: underline; }
+  .skin-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .skin-item {
+    padding: 7px 13px; border-radius: 9px; background: #fffdf5; border: 1.5px solid #ddd5bd;
+    cursor: pointer; font-size: 13px;
+  }
+  .skin-item.active { border-color: #8a744a; background: #f0e9d2; color: #57503c; }
+  .wallpaper-box {
+    height: 110px; border-radius: 12px; background: #fffdf5 center/cover no-repeat;
+    border: 1.5px solid #ddd5bd; display: flex; align-items: flex-end; padding: 8px;
+    position: relative; overflow: hidden;
+  }
+  .wallpaper-box .name {
+    background: rgba(255,255,255,.8); padding: 3px 9px; border-radius: 6px; font-size: 11px; color: #57503c;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .wallpaper-box input { display: none; }
+  .wallpaper-box label {
+    position: absolute; inset: 0; cursor: pointer; display: flex;
+    align-items: center; justify-content: center; font-size: 12px; color: #7a7259;
+  }
+  .wallpaper-box.has-img label { display: none; }
+  .seed-row { display: flex; gap: 9px; align-items: center; margin: 8px 0 12px; }
+  .seed {
+    width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
+    border: 2px solid transparent; box-shadow: 0 0 0 1.5px #ddd5bd;
+  }
+  .seed.active { border-color: #3a3327; }
+  .variant-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 6px; }
+  .variant {
+    flex: 1 1 60px; text-align: center; padding: 9px 2px; border-radius: 9px; background: #f5f2ea;
+    color: #26231d; cursor: pointer; font-size: 12px; border: 1.5px solid transparent;
+  }
+  .variant.active { border-color: #8a744a; background: #fff; }
+  .hint { font-size: 11px; color: #7a7259; line-height: 1.5; margin: 6px 0 2px; }
+  .slider-row { margin: 13px 0; }
+  .slider-row .label { display: flex; justify-content: space-between; margin-bottom: 5px; }
+  .slider-row .val { color: #7a7259; }
+  .slider-row .val .reset { cursor: pointer; margin-left: 6px; }
+  .slider-row .val .reset:hover { color: #b9a7dc; }
+  input[type=range] { width: 100%; accent-color: #8a744a; height: 22px; }
+  .footer {
+    flex: none; padding: 9px 18px; border-top: 1px solid #e3dbc2;
+    font-size: 11px; color: #7a7259; display: flex; justify-content: space-between; align-items: center;
+  }
+  .footer .hotkey { background: #efe8d2; padding: 2px 8px; border-radius: 5px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 46px; transform: translateX(-50%);
+    background: #8a744a; color: #fff; padding: 6px 14px; border-radius: 8px; font-size: 12px;
+    opacity: 0; transition: opacity .25s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  .color-row { display: grid; grid-template-columns: 1fr 34px 88px auto; align-items: center; gap: 8px; margin: 10px 0; }
+  .color-row input[type=color] { width: 34px; height: 32px; padding: 2px; border: 1px solid #c9bea1; border-radius: 6px; background: #fffdf5; cursor: pointer; }
+  .color-row input[type=text] { min-width: 0; width: 88px; padding: 7px 6px; border: 1px solid #c9bea1; border-radius: 6px; color: #3a3327; background: #fffdf5; font: 12px monospace; user-select: text; }
+  .color-row button { padding: 6px; border: 1px solid #c9bea1; border-radius: 6px; background: #efe8d2; color: #57503c; cursor: pointer; }
+  .color-state { font-size: 10px; color: #7a7259; margin-top: 3px; }
+  .color-preview { padding: 9px 12px; border: 1px solid #ddd5bd; border-radius: 8px; margin-bottom: 8px; font-size: 12px; }
+</style>
+</head>
+<body>
+  <div class="titlebar">
+    <div class="logo">砚</div>
+    <div class="title"><b>外观</b><span>INKSTONE SKIN</span></div>
+    <div class="spacer"></div>
+    <button class="close" id="btnClose" title="关闭 (Esc)">✕</button>
+  </div>
+  <div class="content">
+    <h2>皮肤</h2>
+    <div class="skin-list" id="skinList"></div>
+
+    <h2>我的壁纸 <span class="count" id="wpName"></span><span class="action" id="wpReset">恢复主题壁纸</span></h2>
+  <div class="wallpaper-box" id="wpBox" title="点击选择图片">
+    <label id="wpLabel">点击选择图片作为背景</label>
+    <span class="name" id="wpPreviewName"></span>
+  </div>
+
+    <h2>智能配色 <span class="count" id="palState"></span><span class="action" id="palReset">恢复主题配色</span></h2>
+    <div class="seed-row" id="seedRow"></div>
+    <div class="variant-row" id="variantRow"></div>
+    <div class="hint" id="palHint">选择种子色后, 从它的色相生成整套界面颜色 (含对比度保护)。在「智能配色」使用中时改种子即时重配色。</div>
+
+    <h2>文字颜色</h2>
+    <div class="color-row">
+      <label for="cSidebar">侧边栏文字<div class="color-state" id="statusSidebar">跟随主题</div></label>
+      <input type="color" id="cSidebar" aria-label="侧边栏文字颜色">
+      <input type="text" id="hexSidebar" aria-label="侧边栏十六进制颜色" maxlength="7" spellcheck="false" placeholder="#FFFFFF">
+      <button type="button" id="resetSidebar">默认</button>
+    </div>
+    <div class="color-preview" id="previewSidebar">项目 · 最近会话 · 侧边栏文字预览</div>
+    <div class="color-row">
+      <label for="cConversation">对话文字<div class="color-state" id="statusConversation">跟随主题</div></label>
+      <input type="color" id="cConversation" aria-label="对话文字颜色">
+      <input type="text" id="hexConversation" aria-label="对话十六进制颜色" maxlength="7" spellcheck="false" placeholder="#1F3A30">
+      <button type="button" id="resetConversation">默认</button>
+    </div>
+    <div class="color-preview" id="previewConversation">用户消息与助手正文的颜色预览</div>
+    <div class="hint">每个皮肤独立保存，约 2 秒内生效。对话设置不改变链接和代码语法高亮；默认按钮恢复主题颜色。</div>
+
+    <h2>常用调节 <span class="action" id="ballToggle">显示/隐藏悬浮球</span></h2>
+    <div class="slider-row">
+      <div class="label"><span>界面不透明度</span><span class="val"><span id="vOpacity">—</span><span class="reset" data-reset="opacity">↺</span></span></div>
+      <input type="range" id="sOpacity" min="0" max="100" value="100">
+      <div class="hint">0% 显示背景原图，100% 实色界面；顶栏、输入框与菜单保留阅读底色。</div>
+    </div>
+    <div class="slider-row">
+      <div class="label"><span>界面模糊</span><span class="val"><span id="vBlur">—</span><span class="reset" data-reset="blur">↺</span></span></div>
+      <input type="range" id="sBlur" min="0" max="40" value="0">
+    </div>
+    <div class="slider-row">
+      <div class="label"><span>图片亮度</span><span class="val"><span id="vBright">—</span><span class="reset" data-reset="brightness">↺</span></span></div>
+      <input type="range" id="sBright" min="40" max="160" value="100">
+    </div>
+    <div class="slider-row">
+      <div class="label"><span>图片压暗</span><span class="val"><span id="vDim">—</span><span class="reset" data-reset="dim">↺</span></span></div>
+      <input type="range" id="sDim" min="0" max="80" value="35">
+    </div>
+  </div>
+  <div class="footer">
+    <span>即点即用 · 改动保存在当前皮肤</span>
+    <span class="hotkey">Ctrl+Alt+U</span>
+  </div>
+  <div class="toast" id="toast"></div>
+
+<script>
+const { ipcRenderer } = require("electron");
+const { normalizeColor, syncTextColorCss } = require("./text-colors.cjs");
+const SEEDS = ["#5eead4", "#8a744a", "#db2777", "#e0b062", "#4a9cb3", "#7fb86a", "#c95f5f", "#8c8c99"];
+const VARIANTS = [["natural", "自然"], ["vivid", "鲜艳"], ["soft", "柔和"], ["oled", "OLED"], ["contrast", "高对比"]];
+let state = null;
+let toastTimer = null;
+
+const $ = (id) => document.getElementById(id);
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1600);
+}
+async function patchSkin(obj) {
+  const r = await ipcRenderer.invoke("ism:update-skin", obj);
+  if (!r.ok) { toast(r.error || "失败"); return null; }
+  state.skin = r.skin;
+  return r.skin;
+}
+function wallpaperOf() { return (state.skin && state.skin.wallpaper) || {}; }
+function glassOf() { return (state.skin && state.skin.glass) || {}; }
+function paletteOf() { return (state.skin && state.skin.palette) || null; }
+
+function renderSkins() {
+  const box = $("skinList");
+  box.innerHTML = "";
+  for (const name of state.skins) {
+    const el = document.createElement("div");
+    el.className = "skin-item" + (name === state.active ? " active" : "");
+    el.textContent = name;
+    el.onclick = async () => {
+      await colorQueue;
+      const r = await ipcRenderer.invoke("ism:set-active", name);
+      if (r.ok) { await load(); toast(`已切换: ${name}`); }
+    };
+    box.appendChild(el);
+  }
+}
+function renderWallpaper() {
+  const wp = wallpaperOf();
+  const img = wp.image || "";
+  const box = $("wpBox");
+  $("wpName").textContent = img ? "" : "(无)";
+  $("wpPreviewName").textContent = img || "未设置壁纸";
+  if (img) {
+    const { pathToFileURL } = require("node:url");
+    const { isAbsolute, join } = require("node:path");
+    const abs = pathToFileURL(isAbsolute(img) ? img : join(window.__ismSkinsDir || "", img)).href;
+    box.style.backgroundImage = `url("${abs}")`;
+    box.classList.add("has-img");
+  } else {
+    box.style.backgroundImage = "";
+    box.classList.remove("has-img");
+  }
+  const dim = typeof wp.dim === "number" ? Math.round(wp.dim * 100) : 35;
+  const bright = typeof wp.brightness === "number" ? Math.round(wp.brightness * 100) : 100;
+  $("sDim").value = dim; $("vDim").textContent = dim + "%";
+  $("sBright").value = bright; $("vBright").textContent = bright + "%";
+}
+function renderPalette() {
+  const pal = paletteOf();
+  const row = $("seedRow");
+  row.innerHTML = "";
+  for (const c of SEEDS) {
+    const el = document.createElement("div");
+    el.className = "seed" + (pal && pal.seed && pal.seed.toLowerCase() === c ? " active" : "");
+    el.style.background = c;
+    el.title = c;
+    el.onclick = async () => {
+      await patchSkin({ palette: { ...(pal || {}), seed: c, variant: (pal && pal.variant) || "natural" } });
+      renderPalette(); toast("配色已更新");
+    };
+    row.appendChild(el);
+  }
+  if (pal && pal.seed && !SEEDS.includes(pal.seed.toLowerCase())) {
+    const el = document.createElement("div");
+    el.className = "seed active";
+    el.style.background = pal.seed;
+    el.title = pal.seed;
+    row.appendChild(el);
+  }
+  $("palState").textContent = pal ? "使用中" : "";
+  const vr = $("variantRow");
+  vr.innerHTML = "";
+  for (const [id, label] of VARIANTS) {
+    const el = document.createElement("div");
+    el.className = "variant" + (pal && pal.variant === id ? " active" : "");
+    el.textContent = label;
+    el.onclick = async () => {
+      await patchSkin({ palette: { seed: (pal && pal.seed) || SEEDS[0], variant: id } });
+      renderPalette(); toast(`风格: ${label}`);
+    };
+    vr.appendChild(el);
+  }
+}
+function renderGlass() {
+  const g = glassOf();
+  const op = typeof g.opacity === "number" ? Math.round(g.opacity * 100) : 100;
+  const blur = typeof g.blur === "number" ? g.blur : 0;
+  $("sOpacity").value = op; $("vOpacity").textContent = op + "%";
+  $("sBlur").value = blur; $("vBlur").textContent = blur + "px";
+}
+function textColorsOf() { return (state.skin && state.skin.textColors) || {}; }
+const COLOR_ROWS = [["Sidebar", "sidebar"], ["Conversation", "conversation"]];
+let colorQueue = Promise.resolve();
+function colorFallback(key) {
+  const vars = state.skin.vars || {};
+  const names = key === "sidebar" ? ["--sidebar-theme-sidebar-foreground", "--sidebar-foreground", "--foreground"] : ["--foreground"];
+  for (const pool of [vars, vars.light || {}, vars.dark || {}]) {
+    for (const name of names) { const color = normalizeColor(pool[name]); if (color) return color; }
+  }
+  return "#1f3a30";
+}
+function previewColor(suffix, color) {
+  $("preview" + suffix).style.color = color;
+  const value = parseInt(color.slice(1), 16);
+  const bright = ((value >> 16) * 299 + ((value >> 8) & 255) * 587 + (value & 255) * 114) / 1000 > 155;
+  $("preview" + suffix).style.background = bright ? "#27382f" : "#edf3ef";
+}
+function renderTextColors() {
+  for (const [suffix, key] of COLOR_ROWS) {
+    const custom = normalizeColor(textColorsOf()[key]);
+    const color = custom || colorFallback(key);
+    $("c" + suffix).value = color;
+    $("hex" + suffix).value = color.toUpperCase();
+    $("status" + suffix).textContent = custom ? "自定义" : "跟随主题";
+    previewColor(suffix, color);
+  }
+}
+function saveTextColor(key, color) {
+  colorQueue = colorQueue.then(async () => {
+    const colors = { ...textColorsOf() };
+    if (color) colors[key] = color; else delete colors[key];
+    const previous = { ...textColorsOf() };
+    // 写附加样式兼容当前加载器, 无需重启或重打应用包。
+    syncTextColorCss(window.__ismSkinsDir, state.active, colors);
+    const saved = await patchSkin({ textColors: Object.keys(colors).length ? colors : null });
+    if (!saved) {
+      syncTextColorCss(window.__ismSkinsDir, state.active, previous);
+      renderTextColors();
+      return;
+    }
+    renderTextColors();
+    toast(color ? "文字颜色已保存" : "已恢复主题文字颜色");
+  }).catch((error) => { renderTextColors(); toast("保存失败: " + error.message); });
+  return colorQueue;
+}
+for (const [suffix, key] of COLOR_ROWS) {
+  $("c" + suffix).addEventListener("input", (event) => {
+    $("hex" + suffix).value = event.target.value.toUpperCase();
+    previewColor(suffix, event.target.value);
+  });
+  $("c" + suffix).addEventListener("change", event => saveTextColor(key, normalizeColor(event.target.value)));
+  $("hex" + suffix).addEventListener("change", event => {
+    const value = normalizeColor(event.target.value);
+    if (!value) { toast("请输入 #RRGGBB 或 #RGB 色值"); renderTextColors(); return; }
+    saveTextColor(key, value);
+  });
+  $("hex" + suffix).addEventListener("keydown", event => { if (event.key === "Enter") event.target.blur(); });
+  $("reset" + suffix).addEventListener("click", () => saveTextColor(key, null));
+}
+function renderAll() {
+  renderSkins(); renderWallpaper(); renderPalette(); renderGlass(); renderTextColors();
+}
+async function load() {
+  state = await ipcRenderer.invoke("ism:get-state");
+  window.__ismSkinsDir = state.skinsDir || "";
+  renderAll();
+}
+
+// 各滑杆独立防抖, 串行保存以免快速调节不同控件时相互覆盖。
+const sliderTimers = new Map();
+let sliderQueue = Promise.resolve();
+function onSlider(id, valId, fmt, apply) {
+  $(id).addEventListener("input", (e) => {
+    const v = parseInt(e.target.value, 10);
+    $(valId).textContent = fmt(v);
+    clearTimeout(sliderTimers.get(id));
+    sliderTimers.set(id, setTimeout(() => {
+      sliderQueue = sliderQueue.then(async () => {
+        const g = { ...glassOf() };
+        const wp = { ...wallpaperOf() };
+        apply(g, wp, v);
+        const patch = {};
+        if (Object.keys(g).length) patch.glass = g;
+        if (Object.keys(wp).length) patch.wallpaper = wp;
+        await patchSkin(patch);
+      }).catch(() => toast("保存失败，请重试"));
+    }, 120));
+  });
+}
+onSlider("sOpacity", "vOpacity", (v) => v + "%", (g, _wp, v) => { g.opacity = v / 100; });
+onSlider("sBlur", "vBlur", (v) => v + "px", (g, _wp, v) => { g.blur = v; });
+onSlider("sBright", "vBright", (v) => v + "%", (_g, wp, v) => { wp.brightness = v / 100; });
+onSlider("sDim", "vDim", (v) => v + "%", (_g, wp, v) => { wp.dim = v / 100; });
+
+document.querySelectorAll(".reset").forEach((el) => {
+  el.addEventListener("click", async () => {
+    const kind = el.dataset.reset;
+    const g = { ...glassOf() };
+    const wp = { ...wallpaperOf() };
+    if (kind === "opacity") { delete g.opacity; $("sOpacity").value = 100; $("vOpacity").textContent = "100%"; }
+    if (kind === "blur") { delete g.blur; $("sBlur").value = 0; $("vBlur").textContent = "0px"; }
+    if (kind === "brightness") { delete wp.brightness; $("sBright").value = 100; $("vBright").textContent = "100%"; }
+    if (kind === "dim") { delete wp.dim; $("sDim").value = 35; $("vDim").textContent = "35%"; }
+    const patch = {};
+    if (Object.keys(g).length) patch.glass = g; else patch.glass = null;
+    if (Object.keys(wp).length) patch.wallpaper = wp; else patch.wallpaper = null;
+    await patchSkin(patch);
+    toast("已恢复主题默认");
+  });
+});
+
+$("wpBox").addEventListener("click", async () => {
+  const r = await ipcRenderer.invoke("ism:pick-wallpaper");
+  if (r.ok) { await load(); toast("壁纸已更换"); }
+  else if (r.error !== "canceled") toast(r.error || "失败");
+});
+$("wpReset").addEventListener("click", async () => {
+  const wp = { ...wallpaperOf() };
+  delete wp.image;
+  await patchSkin({ wallpaper: Object.keys(wp).length ? wp : null });
+  renderWallpaper(); toast("已恢复主题壁纸");
+});
+$("palReset").addEventListener("click", async () => {
+  await patchSkin({ palette: null });
+  renderPalette(); toast("已恢复主题配色");
+});
+$("ballToggle").addEventListener("click", async () => {
+  const cur = await ipcRenderer.invoke("ism:get-ball");
+  const r = cur.enabled
+    ? await ipcRenderer.invoke("ism:hide-ball")
+    : await ipcRenderer.invoke("ism:show-ball");
+  if (r.ok) toast(cur.enabled ? "悬浮球已隐藏" : "悬浮球已显示");
+});
+$("btnClose").addEventListener("click", () => window.close());
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") window.close(); });
+
+
+
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; }
+  html, body { width: 56px; height: 56px; background: transparent; overflow: hidden; }
+  .ball {
+    width: 44px; height: 44px; margin: 6px; border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, #fffef6, #faf3dd 55%, #e8d9ae);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25), inset 0 1px 2px rgba(255, 255, 255, 0.8);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: transform .15s;
+  }
+  .ball:hover { transform: scale(1.12); }
+  .ball:active { transform: scale(0.96); }
+  .ball svg { width: 24px; height: 24px; }
+</style>
+</head>
+<body>
+  <div class="ball" id="ball" title="外观中心 (Ctrl+Alt+U)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#8a744a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36A5.39 5.39 0 0 1 17 13a5.07 5.07 0 0 1-5-5c0-1.7.8-3.2 2-4.2-.66-.13-1.32-.2-2-.2z" fill="#8a744a" stroke="none"/>
+      <circle cx="7.5" cy="10.5" r="1.4" fill="#8a744a" stroke="none" opacity=".95"/>
+      <circle cx="12" cy="7.2" r="1.2" fill="#8a744a" stroke="none" opacity=".8"/>
+      <circle cx="8.5" cy="15.5" r="1.1" fill="#8a744a" stroke="none" opacity=".7"/>
+    </svg>
+  </div>
+<script>
+const { ipcRenderer } = require("electron");
+let moved = false;
+document.getElementById("ball").addEventListener("mousedown", () => { moved = false; });
+document.getElementById("ball").addEventListener("click", () => {
+  if (moved) return;
+  ipcRenderer.invoke("ism:toggle-panel");
+});
+// 右键隐藏悬浮球 (外观中心里可重新开启)
+document.getElementById("ball").addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  ipcRenderer.invoke("ism:hide-ball");
+});
+</script>
+</body>
+</html>
