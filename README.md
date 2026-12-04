@@ -23,7 +23,7 @@
 **方式 A：从 GitHub 下载**
 
 点仓库右上角 **Code → Download ZIP**，解压后进入下一步；会 git 的话也可以
-`git clone https://github.com/chenhua-yu/inkstone-skin-manager.git`。
+`git clone https://github.com/chenhua-yu/Inkstone.git`。
 
 **接下来：**
 
