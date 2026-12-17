@@ -217,6 +217,13 @@ function main() {
     try { saveAppDir(APP_DIR); } catch { /* 只读目录时忽略 */ }
   }
 
+  if (ACTIVE.layout === "launcher") {
+    die("检测到端砚 0.3.x 的启动器布局 (活动版本目录: " + ACTIVE.active + ")。\n" +
+      "0.3.x 启动器会用受保护哈希校验 .inkstone-files 清单(存于管理员/系统专属目录),\n" +
+      "修改 app.asar 或清单都会触发启动器报 INSTALLED_LAUNCH_FAILED, 无法安全注入。\n" +
+      "本工具拒绝在此版本打补丁。若曾修改过: 用 app.asar.bak 还原 app.asar, 并把 .inkstone-files\n" +
+      "中的 app.asar 条目恢复后按紧凑 JSON(无空格)写回。");
+  }
   checkNotRunning();
 
   // 1. 首次备份(永远不覆盖旧备份)
