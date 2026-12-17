@@ -1,7 +1,7 @@
 // 端砚安装目录定位 (patch / unpatch / watcher 共用)
 // 顺序: 显式参数 > 环境变量 INKSTONE_APP_DIR > tools/app-dir.txt > 注册表 DisplayIcon > 常见路径探测
 // 有效性判定: 目录下同时存在 inkstone.exe 与 resources/app.asar
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -99,4 +99,34 @@ export function locateAppDir(explicit) {
     if (isValidAppDir(d)) return { dir: resolve(d), source: "自动探测", found: true };
   }
   return { dir: ordered[0]?.dir || "", source: "未找到", found: false };
+}
+
+// 0.2.18+ 采用"启动器 + 版本目录"布局:
+//   根目录 inkstone.exe 只有几百 KB (启动器), 真正的完整 Electron 与 resources/app.asar
+//   在根目录下的版本子目录(哈希名, 如 cd2aed7)内。旧版(<=0.2.17)则是根目录直接放完整 exe。
+// 返回 { root, active, layout }: active 是实际承载 exe 与 app.asar 的目录。
+export function activeAppDir(installRoot) {
+  const rootExe = join(installRoot, "inkstone.exe");
+  let rootExeSize = 0;
+  try { rootExeSize = statSync(rootExe).size; } catch {
+    return { root: installRoot, active: installRoot, layout: "classic" };
+  }
+  // 完整 Electron exe 约 200MB; 启动器只有约 1MB
+  if (rootExeSize > 50 * 1024 * 1024) {
+    return { root: installRoot, active: installRoot, layout: "classic" };
+  }
+  let best = null;
+  try {
+    for (const name of readdirSync(installRoot)) {
+      const dir = join(installRoot, name);
+      try {
+        if (!statSync(dir).isDirectory()) continue;
+        if (statSync(join(dir, "inkstone.exe")).size < 50 * 1024 * 1024) continue;
+        const asarStat = statSync(join(dir, "resources", "app.asar"));
+        if (!best || asarStat.mtimeMs > best.mtimeMs) best = { dir, mtimeMs: asarStat.mtimeMs };
+      } catch { /* 该子目录不是完整版本目录, 跳过 */ }
+    }
+  } catch { /* 根目录不可读 */ }
+  if (best) return { root: installRoot, active: best.dir, layout: "launcher" };
+  return { root: installRoot, active: installRoot, layout: "classic" };
 }

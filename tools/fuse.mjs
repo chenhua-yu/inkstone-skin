@@ -7,17 +7,19 @@
 // 原理: Electron 熔断丝格式 = 哨兵串(32B) + 版本(1B) + 熔断数(1B) + 每位一字节
 //   0x31='1' 开启, 0x30='0' 关闭, 0x00=移除
 import { readFileSync, writeFileSync, openSync, readSync, writeSync, closeSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 const RESTORE = process.argv.includes("--restore");
 const SENT = Buffer.from("dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX");
 const FUSE_EMBEDDED_ASAR_INTEGRITY = 4; // FuseV1Options 顺序
 const EXE = "inkstone.exe";
 
-import { locateAppDir } from "./app-locator.mjs";
+import { locateAppDir, activeAppDir } from "./app-locator.mjs";
 const located = locateAppDir(process.argv.find((a) => a === "--app-dir") ? process.argv[process.argv.indexOf("--app-dir") + 1] : undefined);
 if (!located.found) { console.error("[fuse][失败] 未找到端砚安装目录"); process.exit(1); }
-const exePath = require2(located.dir, EXE);
-function require2(dir, name) { return dir.includes("\\") || dir.includes("/") ? `${dir}/${name}`.replace(/\/+/g, "\\") : `${dir}\\${name}`; }
+const ACTIVE = activeAppDir(located.dir);
+const exePath = join(ACTIVE.active, EXE);
+if (ACTIVE.layout === "launcher") console.log(`[fuse] 活动 exe: ${exePath}`);
 
 const buf = readFileSync(exePath);
 const i = buf.indexOf(SENT);

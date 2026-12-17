@@ -11,8 +11,9 @@ import {
   readdirSync, statSync, copyFileSync, renameSync, unlinkSync, openSync, readSync, closeSync,
 } from "node:fs";
 import { join, dirname, resolve, basename } from "node:path";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { locateAppDir, saveAppDir } from "./app-locator.mjs";
+import { locateAppDir, saveAppDir, activeAppDir } from "./app-locator.mjs";
 
 const TOOL_DIR = dirname(fileURLToPath(import.meta.url));
 const PROJECT_DIR = resolve(TOOL_DIR, "..");
@@ -32,10 +33,13 @@ function argValue(name) {
 const APP_DIR_ARG = argValue("--app-dir");
 const LOCATED = locateAppDir(APP_DIR_ARG);
 const APP_DIR = LOCATED.dir || resolve(APP_DIR_ARG || process.env.INKSTONE_APP_DIR || ".");
+// 0.2.18+ 启动器布局: 真正的 exe 与 app.asar 在根目录下的版本子目录(哈希名)内
+const ACTIVE = activeAppDir(APP_DIR);
 const DEPLOY_SKINS = !args.includes("--no-skins");
-const ASAR = join(APP_DIR, "resources", "app.asar");
+const ASAR = join(ACTIVE.active, "resources", "app.asar");
 const BAK = ASAR + ".bak";
 const UNPACKED_DIR = ASAR + ".unpacked";
+const MANIFEST = join(ACTIVE.active, ".inkstone-files"); // 版本文件清单(含 sha256, 启动器可能校验)
 // 每次使用独立目录, 保留中间文件供核验, 不递归清理既有目录。
 let WORK;
 const SKINS_SRC = join(PROJECT_DIR, "skins");
@@ -202,7 +206,12 @@ function main() {
       '  node tools\\patch.mjs --app-dir "D:\\软件\\端砚\\inkstone"');
   }
   if (!existsSync(ASAR)) die(`未找到 ${ASAR} (可用 --app-dir 指定安装目录)`);
-  log(`端砚目录: ${APP_DIR} (来源: ${LOCATED.source})`);
+  if (ACTIVE.layout === "launcher") {
+    log(`安装根目录: ${APP_DIR} (启动器布局)`);
+    log(`活动版本目录: ${ACTIVE.active}`);
+  } else {
+    log(`端砚目录: ${APP_DIR}`);
+  }
   // 自动探测到的位置记录下来, 后续 unpatch / 重打补丁无需再指定
   if (!LOCATED.source.startsWith("参数") && !LOCATED.source.startsWith("环境变量")) {
     try { saveAppDir(APP_DIR); } catch { /* 只读目录时忽略 */ }
@@ -272,6 +281,28 @@ function main() {
   unlinkSync(ASAR);
   renameSync(newAsar, ASAR);
   log("已替换 resources/app.asar");
+
+  // 6.5 同步版本文件清单: 0.2.18+ 启动器按 .inkstone-files 里的 sha256 校验文件,
+  //     不更新清单的话, 修改过的 asar 会被启动器还原或拒绝。
+  if (existsSync(MANIFEST)) {
+    try {
+      const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
+      const rel = "resources/app.asar";
+      const entry = (manifest.files || []).find((f) => f.path === rel);
+      if (entry) {
+        const newSize = statSync(ASAR).size;
+        const newSha = createHash("sha256").update(readFileSync(ASAR)).digest("hex");
+        entry.size = newSize;
+        entry.sha256 = newSha;
+        writeFileSync(MANIFEST, JSON.stringify(manifest, null, 1) + "\n");
+        log(`已同步 ${MANIFEST === join(ACTIVE.active, ".inkstone-files") ? "版本清单 .inkstone-files" : MANIFEST} 中的 asar 哈希`);
+      } else {
+        log("清单中无 app.asar 条目, 跳过清单同步");
+      }
+    } catch (err) {
+      die(`同步 .inkstone-files 清单失败 (${err && err.message})。请手动还原 app.asar.bak 后反馈。`);
+    }
+  }
 
   // 7. 部署皮肤
   if (DEPLOY_SKINS) {
